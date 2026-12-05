@@ -1,0 +1,30 @@
+name: cephable-qa-lab
+
+# Bring your own app: tests auto-skip with a clear reason when CEPHABLE_EXE /
+# the on-device models aren't present on the runner, so this workflow is safe
+# to run anywhere. On a machine with Cephable installed it runs for real.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      # No browser download needed: Playwright's Electron driver launches the
+      # installed app directly.
+      - run: npx playwright test --reporter=list,html
+        env:
+          CEPHABLE_EXE: ${{ vars.CEPHABLE_EXE }}
+          CEPHABLE_USER_DATA: ${{ vars.CEPHABLE_USER_DATA }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: playwright-report/

@@ -1,0 +1,22 @@
+{
+  "name": "cephable-qa-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Black-box QA harness for the Cephable Electron app: UI E2E, the Automate HTTP API, and on-device AI evals.",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test tests/ui.spec.ts",
+    "test:api": "playwright test tests/automate-api.spec.ts",
+    "test:ai": "playwright test tests/on-device-ai.spec.ts",
+    "test:a11y": "playwright test tests/accessibility.spec.ts",
+    "flake": "playwright test tests/on-device-ai.spec.ts -g flake",
+    "baseline": "playwright test tests/on-device-ai.spec.ts -g baseline",
+    "demo": "playwright test && playwright show-report",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0",
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0"
+  }
+}
