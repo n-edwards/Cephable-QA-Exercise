@@ -14,7 +14,7 @@ import * as cp from 'child_process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { LLAMA_AVAILABLE, resolveLlamaRuntime, APP_EXE } from '../src/config';
+import { LLAMA_AVAILABLE, resolveLlamaRuntime, APP_EXE, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
 import { LlamaServer } from '../src/llm';
 
 let server: LlamaServer | null = null;
@@ -23,6 +23,7 @@ const FLAKE_SAMPLES = Number(process.env.FLAKE_SAMPLES ?? '3');
 const FLAKE_THRESHOLD = Number(process.env.FLAKE_THRESHOLD ?? '0.8');
 
 test.beforeAll(async () => {
+  test.skip(!IS_WINDOWS, PLATFORM_SKIP_REASON);
   test.skip(!LLAMA_AVAILABLE, 'llama-server + model not found on this machine — skipping');
   server = new LlamaServer(resolveLlamaRuntime());
   await server.start();

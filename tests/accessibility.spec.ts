@@ -4,12 +4,13 @@
  * keyboard-only navigation to every major surface.
  */
 import { expect, test } from '@playwright/test';
-import { APP_AVAILABLE } from '../src/config';
+import { APP_AVAILABLE, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
 import { launchApp, shutdown, type AppSession } from '../src/launch-app';
 
 let session: AppSession | null = null;
 
 test.beforeAll(async () => {
+  test.skip(!IS_WINDOWS, PLATFORM_SKIP_REASON);
   test.skip(!APP_AVAILABLE, 'Cephable executable not found — set CEPHABLE_EXE');
   session = await launchApp();
   test.skip(

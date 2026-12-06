@@ -66,13 +66,15 @@ What makes Cephable interesting for QA:
 
 **Prerequisites**
 
-- **Windows-first.** This was built and verified on Windows (Node 18+, tested on
-  Node 24). The app's default install paths and the on-device AI binaries are
-  Windows-specific; on macOS/Linux the suites **skip cleanly with a reason**
-  rather than fail, and `CEPHABLE_EXE`/`CEPHABLE_USER_DATA` allow pointing at an
-  install manually — but they are untested on other platforms.
-- Cephable installed via Squirrel (`%LOCALAPPDATA%\enabled_play`). The harness
-  finds the newest `app-*/Cephable.exe` automatically.
+- **Windows-only.** This harness targets Cephable for Windows: the Squirrel
+  install layout (`%LOCALAPPDATA%\enabled_play`) and the app's `win-*` llama.cpp
+  builds are Windows-specific, and it was developed and verified only on
+  Windows. On macOS/Linux every test **skips with an explicit notice** — it does
+  not claim to run there, and behavior on other platforms is untested.
+  (`CEPHABLE_EXE`/`CEPHABLE_USER_DATA` let you point at a non-default install
+  *on Windows*; they are not a macOS support path.)
+- Node 18+ (tested on Node 24), and Cephable installed via Squirrel. The
+  harness finds the newest `app-*/Cephable.exe` automatically.
 - The app must be **closed** before running (it enforces a single instance).
 - One-time: open Cephable and **sign in**. The harness reuses the app's real
   userData, so the signed-in session carries into every test run. (Without a
@@ -80,6 +82,22 @@ What makes Cephable interesting for QA:
 - For the on-device AI suite, the Gemma model must be present in userData
   (`%APPDATA%\Cephable\storage\cache\gemma-4-E4B-it-Q4_K_M`). The app downloads
   it on first AI use. A CUDA build is preferred; CPU fallback is automatic.
+
+### What "skip with a reason" means
+
+Each suite checks its own prerequisites before doing anything and, when one is
+missing, Playwright marks the tests **skipped** (not failed) with a specific
+reason in the output — so a machine without Cephable, without a signed-in
+session, without the AI model, or not on Windows produces a short, *explained*
+report instead of silent nothing or a wall of failures:
+
+| Missing prerequisite | Skip reason shown |
+|---|---|
+| Non-Windows platform | Windows-only harness: targets Cephable for Windows… not tested |
+| App not installed / `CEPHABLE_EXE` unset | Cephable executable not found — set CEPHABLE_EXE |
+| Not signed in | Workspace is showing the sign-in page… sign in once |
+| Automate server not licensed | not licensed/enabled in this session — skipping |
+| Gemma model not downloaded | llama-server + model not found on this machine |
 
 **Install**
 

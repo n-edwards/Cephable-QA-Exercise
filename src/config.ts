@@ -41,6 +41,16 @@ function findAppExe(): string {
 export const APP_EXE = env('CEPHABLE_EXE', findAppExe());
 export const APP_AVAILABLE = fs.existsSync(APP_EXE);
 
+/**
+ * This harness targets Cephable for Windows (Squirrel install layout + the
+ * win-* llama.cpp builds). On other platforms the suites skip with this
+ * explicit reason rather than failing or pretending to run.
+ */
+export const IS_WINDOWS = process.platform === 'win32';
+export const PLATFORM_SKIP_REASON =
+  'Windows-only harness: targets Cephable for Windows (Squirrel layout + win llama builds). ' +
+  'Other platforms are not tested; see README.';
+
 export const USER_DATA = env(
   'CEPHABLE_USER_DATA',
   path.join(os.homedir(), 'AppData', 'Roaming', 'Cephable'),

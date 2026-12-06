@@ -9,7 +9,7 @@
 import { expect, test } from '@playwright/test';
 import * as cp from 'child_process';
 import * as fs from 'fs';
-import { APP_AVAILABLE } from '../src/config';
+import { APP_AVAILABLE, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
 import { launchApp, shutdown, type AppSession } from '../src/launch-app';
 
 let session: AppSession | null = null;
@@ -19,6 +19,7 @@ const pageErrors: string[] = [];
 const STARTUP_TIMEOUT_MS = Number(process.env.STARTUP_TIMEOUT_MS ?? '90000');
 
 test.beforeAll(async () => {
+  test.skip(!IS_WINDOWS, PLATFORM_SKIP_REASON);
   test.skip(!APP_AVAILABLE, 'Cephable executable not found — set CEPHABLE_EXE');
   const t0 = Date.now();
   session = await launchApp();
