@@ -21,6 +21,8 @@ export interface AppSession {
   app: ElectronApplication;
   /** the Workspace (main) window */
   window: Page;
+  /** the always-on-top Panel window (Playwright tracks it as a Page once created) */
+  panel: Page | null;
   automate: AutomateInfo | null;
   /** false when the Workspace landed on the sign-in page (session expired) */
   signedIn: boolean;
@@ -85,7 +87,17 @@ export async function launchApp(): Promise<AppSession> {
   // matches a normal launch and the demo reads like the product's intended
   // look. Best-effort: never fail the launch over a theme detail.
   await window.emulateMedia({ colorScheme: 'dark' }).catch(() => {});
-  await forceDarkOnAllWindows(app).catch(() => {});
+
+  // The always-on-top Panel is created lazily ~3s in and Playwright tracks it
+  // as a real Page once it exists. Find it, darken it the same way, and
+  // expose it so tests can drive it with real locators.
+  let panel: Page | null = null;
+  for (let i = 0; i < 8; i++) {
+    panel = app.windows().find((p) => p.url().includes('panel?')) ?? null;
+    if (panel) break;
+    await new Promise((r) => setTimeout(r, 1200));
+  }
+  if (panel) await panel.emulateMedia({ colorScheme: 'dark' }).catch(() => {});
 
   // Left-align the Workspace so a screen recording is predictable.
   await app
@@ -108,30 +120,7 @@ export async function launchApp(): Promise<AppSession> {
   // the SignalR license update), so it can be enabled even when the Workspace
   // renderer is showing the sign-in page. The UI suites skip on !signedIn.
   const automate = await enableAutomateServer(window);
-  return { app, window, automate, signedIn };
-}
-
-/**
- * `emulateMedia` above only reaches windows Playwright tracks (the Workspace).
- * The always-on-top Panel is a separate window the Electron driver doesn't
- * expose, so darken it (and any other window) directly via CDP emulation from
- * the main process. Windows Playwright already holds are skipped.
- */
-async function forceDarkOnAllWindows(app: ElectronApplication): Promise<void> {
-  await app.evaluate(async ({ BrowserWindow }) => {
-    for (const w of BrowserWindow.getAllWindows() as any[]) {
-      try {
-        if (w.webContents.isDestroyed()) continue;
-        w.webContents.debugger.attach('1.3');
-        await w.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
-          features: [{ name: 'prefers-color-scheme', value: 'dark' }],
-        });
-        w.webContents.debugger.detach();
-      } catch {
-        /* already has a debugger (Playwright) — fine */
-      }
-    }
-  });
+  return { app, window, panel, automate, signedIn };
 }
 
 /** Enables the Automate HTTP server via the app's IPC and returns its state. */
