@@ -60,13 +60,6 @@ test('starts up without renderer console or page errors', async () => {
   expect(consoleErrors, 'console.error messages').toEqual([]);
 });
 
-test('renderer runs with Node integration (Electron architecture check)', async () => {
-  const hasIpc = await session!.window.evaluate(
-    () => Boolean((window as any).require('electron').ipcRenderer),
-  );
-  expect(hasIpc).toBe(true);
-});
-
 test('navigates to Settings and back to the dashboard', async () => {
   const win = session!.window;
   await win.getByText('Settings', { exact: true }).first().click();

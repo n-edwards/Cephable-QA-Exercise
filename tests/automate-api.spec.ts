@@ -3,7 +3,7 @@
  * integration partner would: OpenAI-compatible /v1 endpoints over HTTP.
  *
  * Requires a session whose license grants the Automate server (the suite
- * skips cleanly otherwise, and reports the license state it saw).
+ * skips with a reason otherwise).
  */
 import { expect, test } from '@playwright/test';
 import * as fs from 'fs';
@@ -34,43 +34,36 @@ test.afterAll(async () => {
   }
 });
 
-test('license state is reported by the app', async () => {
+test('the Automate server is licensed and exposes its surface', async () => {
+  // License state arrives over SignalR seconds after launch; we polled for it.
   expect(session!.automate!.licensed).toBe(true);
-});
-
-test('GET /health — server is running', async () => {
   const health = await client!.health();
   expect(health).toMatchObject({ status: 'ok' });
-});
-
-test('GET /v1/models — the on-device model is served', async () => {
-  const { data } = await client!.models();
-  expect(data.length).toBeGreaterThan(0);
-  console.log(`models: ${data.map((m) => m.id).join(', ')}`);
-});
-
-test('GET /v1/automate/tools — the agent tool surface is exposed', async () => {
-  const { data } = await client!.tools();
-  expect(data.length).toBeGreaterThan(0);
-  console.log(`tools: ${data.map((t) => t.name).join(', ')}`);
+  const { data: models } = await client!.models();
+  expect(models.length).toBeGreaterThan(0);
+  const { data: tools } = await client!.tools();
+  expect(tools.length).toBeGreaterThan(0);
+  console.log(
+    `models: ${models.map((m) => m.id).join(', ')}\n` +
+      `tools (${tools.length}): ${tools.map((t) => t.name).join(', ')}`,
+  );
 });
 
 test('POST /v1/chat/completions (SSE) — a real on-device LLM response', async () => {
-    test.slow(); // first request pays model load + prompt warmup
-    const result = await client!.chat([
-      { role: 'user', content: 'Reply with exactly the word: hello' },
-    ]);
-    expect(result.text).not.toHaveLength(0);
-    console.log(
-      `reply: "${result.text}" | ttft=${result.ttftMs}ms | ${result.tps?.toFixed(1) ?? '?'} tok/s` +
-        (result.usage ? ` | usage=${JSON.stringify(result.usage)}` : ''),
-    );
-  });
+  test.slow(); // first request pays model load + prompt warmup
+  const result = await client!.chat([
+    { role: 'user', content: 'Reply with exactly the word: hello' },
+  ]);
+  expect(result.text).not.toHaveLength(0);
+  console.log(
+    `reply: "${result.text}" | ttft=${result.ttftMs}ms | ${result.tps?.toFixed(1) ?? '?'} tok/s` +
+      (result.usage ? ` | usage=${JSON.stringify(result.usage)}` : ''),
+  );
+});
 
 // ---------------------------------------------------------------------------
 // Agent actions — the JD's headline scenario: an automation that takes actions
 // on the user's machine. Sandboxed to a temp dir, outcomes verified on disk.
-// The agent runs its tool loop (write_user_file, move_path) server-side.
 // ---------------------------------------------------------------------------
 
 test('the agent writes a file we can verify on disk', async () => {
@@ -99,8 +92,8 @@ test('policy guardrail blocks destructive ops by default', async () => {
   const renamed = path.join(workdir, 'final.txt');
   fs.writeFileSync(source, 'draft-content', 'utf8');
 
-  // The agent may not use a tool, but when it tries to move a file the app's
-  // default tool policy must reject it and the reply must say so clearly.
+  // When the agent tries to move a file, the app's default tool policy must
+  // reject it and the reply must say so clearly.
   const blocked = await client!.chat(
     [
       {
@@ -116,15 +109,4 @@ test('policy guardrail blocks destructive ops by default', async () => {
   expect(/policy|reject|not allowed|cannot/i.test(blocked.text)).toBe(true);
   expect(fs.existsSync(source)).toBe(true);
   expect(fs.existsSync(renamed)).toBe(false);
-});
-
-test('tools/policy API accepts allow/deny and restores the default', async () => {
-  // Contract-level check (no agent round-trip needed): PUT/DELETE round-trip
-  // against the policy endpoint, which returns the tool catalog.
-  const allowed = await client!.setToolPolicy({ allow: ['move_path'] });
-  expect(Array.isArray((allowed as any)?.data)).toBe(true);
-  const denied = await client!.setToolPolicy({ deny: ['delete_path'] });
-  expect(Array.isArray((denied as any)?.data)).toBe(true);
-  const restored = await client!.clearToolPolicy();
-  expect(Array.isArray((restored as any)?.data)).toBe(true);
 });

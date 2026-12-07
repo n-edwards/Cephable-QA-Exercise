@@ -8,7 +8,6 @@
  */
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import * as cp from 'child_process';
-import * as os from 'os';
 import { APP_EXE, AUTOMATE_PORT } from './config';
 
 export interface AutomateInfo {
@@ -131,8 +130,4 @@ async function enableAutomateServer(window: Page): Promise<AutomateInfo | null> 
 
 export function shutdown(app: ElectronApplication): Promise<void> {
   return app.close().catch(() => undefined);
-}
-
-export function platformSummary(): string {
-  return `${os.platform()} ${os.arch()}, electron app at ${APP_EXE}`;
 }

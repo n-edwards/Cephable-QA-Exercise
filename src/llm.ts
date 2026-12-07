@@ -11,8 +11,6 @@ export interface LlamaResult {
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   ttftMs?: number;
   tps?: number;
-  /** the raw completion body (useful for evals of reasoning/thinking fields) */
-  raw?: any;
 }
 
 export class LlamaServer {
@@ -22,11 +20,6 @@ export class LlamaServer {
 
   constructor(public runtime: LlamaRuntime) {
     this.port = llamaPort();
-  }
-
-  /** PID of the llama-server process (for resource sampling). */
-  get pid(): number | undefined {
-    return this.proc?.pid;
   }
 
   /** Spawns llama-server and waits until its /health endpoint responds. */
@@ -92,14 +85,12 @@ export class LlamaServer {
     if (!res.ok) throw new Error(`completion failed: HTTP ${res.status}`);
     const body: any = await res.json();
     const usage = body?.usage;
-    const msg = body?.choices?.[0]?.message ?? {};
     const genMs = Date.now() - started;
     return {
-      text: (msg.content ?? '').trim(),
+      text: (body?.choices?.[0]?.message?.content ?? '').trim(),
       usage,
       ttftMs: genMs,
       tps: usage?.completion_tokens && genMs > 0 ? (usage.completion_tokens / genMs) * 1000 : undefined,
-      raw: body,
     };
   }
 
@@ -108,10 +99,6 @@ export class LlamaServer {
     this.proc.kill();
     await new Promise((r) => this.proc?.once('exit', r));
     this.proc = null;
-  }
-
-  recentLogs(n = 10): string {
-    return this.logs.slice(-n).join('\n');
   }
 }
 

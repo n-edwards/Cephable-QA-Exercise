@@ -10,7 +10,6 @@
     "test:ai": "playwright test tests/on-device-ai.spec.ts",
     "test:a11y": "playwright test tests/accessibility.spec.ts",
     "flake": "playwright test tests/on-device-ai.spec.ts -g flake",
-    "baseline": "playwright test tests/on-device-ai.spec.ts -g baseline",
     "demo": "playwright test && playwright show-report",
     "report": "playwright show-report"
   },

@@ -50,19 +50,6 @@ export class AutomateClient {
     return this.request<{ data: Array<{ name: string; description: string }> }>('/v1/automate/tools');
   }
 
-  /** Grants or blocks agent tools by name, e.g. { allow: ['move_path'] }. */
-  async setToolPolicy(policy: { allow?: string[]; deny?: string[] }): Promise<unknown> {
-    return this.request('/v1/automate/tools/policy', {
-      method: 'PUT',
-      body: JSON.stringify(policy),
-    });
-  }
-
-  /** Restores the default tool policy (destructive ops rejected). */
-  async clearToolPolicy(): Promise<unknown> {
-    return this.request('/v1/automate/tools/policy', { method: 'DELETE' });
-  }
-
   /** Streams an OpenAI-style chat completion and returns the accumulated text. */
   async chat(messages: ChatMessage[], opts: { maxTokens?: number; temperature?: number } = {}): Promise<ChatResult> {
     const started = Date.now();

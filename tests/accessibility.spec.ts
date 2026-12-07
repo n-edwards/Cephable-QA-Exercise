@@ -1,7 +1,7 @@
 /**
- * Accessibility — the app champions accessibility, so the harness does too:
- * a structural check of the Workspace DOM against the ARIA tree, plus
- * keyboard-only navigation to every major surface.
+ * Accessibility — the product is built on universal design, so the harness
+ * verifies the Workspace exposes a meaningful ARIA tree and is usable by
+ * keyboard alone.
  */
 import { expect, test } from '@playwright/test';
 import { APP_AVAILABLE, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
@@ -23,7 +23,7 @@ test.afterAll(async () => {
   if (session) await shutdown(session.app);
 });
 
-test('Workspace exposes a meaningful accessibility tree', async () => {
+test('Workspace is keyboard-usable and exposes a meaningful accessibility tree', async () => {
   const win = session!.window;
   await win.getByText('Workspace', { exact: true }).first().waitFor();
 
@@ -33,12 +33,10 @@ test('Workspace exposes a meaningful accessibility tree', async () => {
       count[r] = (count[r] ?? 0) + 1;
     };
     for (const el of document.querySelectorAll<HTMLElement>(
-      'nav, main, heading, button, a[href], [role]',
+      'nav, main, heading, button, a[href], [role], h1, h2, h3',
     )) {
       add((el.getAttribute('role') ?? el.tagName.toLowerCase()).toLowerCase());
     }
-    // native landmark/heading roles
-    for (const el of document.querySelectorAll('nav, main, h1, h2, h3')) add(el.tagName.toLowerCase());
     return count;
   });
 
@@ -46,10 +44,8 @@ test('Workspace exposes a meaningful accessibility tree', async () => {
   expect((roles.nav ?? 0) + (roles.navigation ?? 0)).toBeGreaterThan(0);
   expect(roles.button ?? 0).toBeGreaterThan(5);
   expect((roles.h1 ?? 0) + (roles.h2 ?? 0) + (roles.h3 ?? 0)).toBeGreaterThan(0);
-});
 
-test('keyboard-only: Tab reaches interactive controls on the dashboard', async () => {
-  const win = session!.window;
+  // Tab must reach interactive controls with a mouse-less flow.
   await win.keyboard.press('Escape');
   await win.keyboard.press('Tab');
   const active = await win.evaluate(() => document.activeElement?.tagName);
