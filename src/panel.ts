@@ -55,6 +55,27 @@ export async function expandThinking(page: Page): Promise<number> {
   return count;
 }
 
+/** Whether a button whose text contains `label` is currently visible. */
+export async function panelHasLabel(page: Page, label: string): Promise<boolean> {
+  return page
+    .getByRole('button', { name: new RegExp(label, 'i') })
+    .first()
+    .isVisible()
+    .catch(() => false);
+}
+
+/** Clicks the first visible button whose text contains `label`. */
+export async function panelClickLabel(page: Page, label: string): Promise<boolean> {
+  const b = page.getByRole('button', { name: new RegExp(label, 'i') }).first();
+  try {
+    await b.waitFor({ timeout: 1500 });
+    await b.click();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Reads the panel's visible text (used to find the reply). */
 export async function panelText(page: Page): Promise<string> {
   return (await page.evaluate(() => document.body.innerText || '')) ?? '';

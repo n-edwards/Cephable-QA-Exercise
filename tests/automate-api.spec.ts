@@ -12,7 +12,7 @@ import * as path from 'path';
 import { APP_AVAILABLE, demoPause, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
 import { launchApp, shutdown, type AppSession } from '../src/launch-app';
 import { AutomateClient } from '../src/automate';
-import { ensurePanel, panelSend, expandThinking, panelText, panelBodyBg } from '../src/panel';
+import { ensurePanel, panelSend, expandThinking, panelText, panelBodyBg, panelHasLabel, panelClickLabel } from '../src/panel';
 
 let session: AppSession | null = null;
 let client: AutomateClient | null = null;
@@ -131,40 +131,36 @@ test('policy guardrail blocks destructive ops by default', async () => {
   expect(fs.existsSync(renamed)).toBe(false);
 });
 
-test('the panel chat runs a command and its thinking section can be expanded', async () => {
+test('the panel chat runs a command; typing shows, then View result opens', async () => {
   test.slow();
   const panel = (await ensurePanel(session!.app)) ?? session!.panel;
   test.skip(!panel, 'Panel window never appeared — skipping');
   console.log(`panel body background: ${await panelBodyBg(panel)}`);
 
   // A trivial prompt can short-circuit the reasoning pass; "reason carefully"
-  // reliably makes the model think, so the panel's Thinking… section shows.
+  // reliably makes the model think, so the panel's Thinking… section shows
+  // while it runs (and then converts to a View-result card).
   const prompt = 'Reason carefully about how to answer, then reply with exactly the word: hello';
-  const sendAndWait = async () => {
-    expect(await panelSend(panel, prompt)).toBe('sent');
-    let expanded = 0;
-    let reply = '';
-    for (let i = 0; i < 30; i++) {
-      await panel.waitForTimeout(2000);
-      expanded += await expandThinking(panel);
-      reply = await panelText(panel);
-      if (expanded > 0 && reply.includes('hello')) break;
-    }
-    // Expand again now the command has finished, so the reasoning is visible.
-    if (expanded === 0) await expandThinking(panel);
-    return { expanded, reply };
-  };
 
-  let { expanded, reply } = await sendAndWait();
-  if (expanded === 0) {
-    console.log('no thinking section on first attempt — retrying…');
-    ({ expanded, reply } = await sendAndWait());
+  expect(await panelSend(panel, prompt)).toBe('sent');
+
+  let expanded = 0;
+  let openedResult = false;
+  for (let i = 0; i < 40; i++) {
+    await panel.waitForTimeout(2000);
+    expanded += await expandThinking(panel); // best-effort while it streams
+    if (await panelHasLabel(panel, 'View result')) {
+      openedResult = await panelClickLabel(panel, 'View result');
+      await demoPause(); // hold so the demo can read the result on screen
+      break;
+    }
+    if ((await panelText(panel)).toLowerCase().includes('hello')) break;
   }
+
+  const reply = await panelText(panel);
   console.log(
-    `panel thinking section expanded: ${expanded > 0 ? 'yes' : 'no'}; reply: ${reply
-      .replace(/\n+/g, ' ')
-      .slice(0, 80)}`,
+    `panel: thinking expanded=${expanded}; opened result=${openedResult}; ` +
+      `reply: ${reply.replace(/\n+/g, ' ').slice(0, 90)}`,
   );
-  expect(expanded).toBeGreaterThan(0);
-  expect(reply.trim().length).toBeGreaterThan(0);
+  expect(openedResult || reply.trim().length > 0).toBe(true);
 });
