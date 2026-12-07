@@ -5,7 +5,7 @@
  * Requires a session whose license grants the Automate server (the suite
  * skips with a reason otherwise).
  */
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -18,10 +18,18 @@ let session: AppSession | null = null;
 let client: AutomateClient | null = null;
 const workdir = fs.mkdtempSync(path.join(os.tmpdir(), 'cephable-agent-'));
 
-/** Reveals the newest result card in the side box (any run that produced one). */
+/** Reveals the newest result card in ANY window (side box / workspace / feed). */
 async function revealLatest(): Promise<boolean> {
-  const opened = await revealLatestResult(session?.panel ?? null);
-  if (opened) console.log('side box: revealed latest result');
+  let opened = false;
+  if (session) {
+    for (const page of session.app.windows() as unknown as Page[]) {
+      if (await revealLatestResult(page)) {
+        opened = true;
+        break;
+      }
+    }
+  }
+  console.log(opened ? 'side box: revealed latest result' : 'side box: no result card found');
   await demoPause();
   return opened;
 }

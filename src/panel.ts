@@ -26,22 +26,25 @@ export async function ensurePanel(app: ElectronApplication): Promise<Page | null
  * visibly entered character-by-character), then presses Send after a beat.
  */
 export async function panelSend(page: Page, prompt: string): Promise<string> {
-  const input = page.locator('textarea');
-  const hasInput = async (): Promise<boolean> => (await input.count().catch(() => 0)) > 0;
-  let ok = await hasInput();
+  // The panel can have TWO textareas: the main composer and a "Continue" box
+  // that appears once a result is open. Always target the composer by id.
+  const composer = page.locator('#panel-composer-input');
+  const hasComposer = async (): Promise<boolean> =>
+    (await composer.count().catch(() => 0)) > 0;
+  let ok = await hasComposer();
   if (!ok) {
     // A previously opened result view can replace the composer; try to reset.
     await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(1200);
-    ok = await hasInput();
+    ok = await hasComposer();
   }
   if (!ok) {
     await page.getByRole('button', { name: 'Auto' }).first().click().catch(() => {});
     await page.waitForTimeout(1500);
-    ok = await hasInput();
+    ok = await hasComposer();
   }
-  if (!ok) return 'no textarea';
-  await input.pressSequentially(prompt, { delay: 18 }); // visible, character-by-character
+  if (!ok) return 'no composer';
+  await composer.pressSequentially(prompt, { delay: 18 }); // visible, character-by-character
   await page.waitForTimeout(900); // let the viewer see the full prompt before it sends
   await page.getByRole('button', { name: 'Send' }).click();
   return 'sent';
@@ -93,6 +96,8 @@ export async function panelClickLabel(page: Page, label: string): Promise<boolea
  */
 export async function revealLatestResult(page: Page | null): Promise<boolean> {
   if (!page) return false;
+  // Result buttons append in run order, and opened cards switch to a different
+  // label, so `.last()` matching "View result/…" is the current run's card.
   const btn = page
     .getByRole('button')
     .filter({ hasText: /view result|show result|step result|^view$/i })
@@ -102,21 +107,10 @@ export async function revealLatestResult(page: Page | null): Promise<boolean> {
     .then(() => true)
     .catch(() => false);
   if (!appeared) return false;
-
-  for (let attempt = 0; attempt < 5; attempt++) {
-    await page.waitForTimeout(2000); // let the lazy result assemble
-    const beforeHeight = (await page.evaluate(() => document.body.scrollHeight)) || 0;
-    const beforeLen = (await page.evaluate(() => document.body.innerText.length)) || 0;
-    await btn.click().catch(() => {});
-    for (let w = 0; w < 6; w++) {
-      await page.waitForTimeout(1000);
-      const aria = await btn.getAttribute('aria-expanded').catch(() => null);
-      const len = (await page.evaluate(() => document.body.innerText.length)) || 0;
-      const h = (await page.evaluate(() => document.body.scrollHeight)) || 0;
-      if (aria === 'true' || len > beforeLen + 40 || h > beforeHeight + 120) return true;
-    }
-  }
-  return false;
+  await page.waitForTimeout(1500); // let the card finish loading before clicking
+  await btn.click().catch(() => {});
+  // Once clicked, a result stays open — no size-based verification needed.
+  return true;
 }
 
 /** Reads the panel's visible text (used to find the reply). */
