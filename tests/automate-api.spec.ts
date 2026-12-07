@@ -20,6 +20,7 @@ const workdir = fs.mkdtempSync(path.join(os.tmpdir(), 'cephable-agent-'));
 test.beforeAll(async () => {
   test.skip(!IS_WINDOWS, PLATFORM_SKIP_REASON);
   test.skip(!APP_AVAILABLE, 'Cephable executable not found — set CEPHABLE_EXE');
+  console.log('── Automate API + agent actions: enabling the app\u2019s own HTTP server via IPC…');
   session = await launchApp();
   test.skip(!session.automate, 'Automate HTTP server is not licensed/enabled in this session — skipping');
   client = new AutomateClient(session.automate!);
@@ -51,6 +52,7 @@ test('the Automate server is licensed and exposes its surface', async () => {
 
 test('POST /v1/chat/completions (SSE) — a real on-device LLM response', async () => {
   test.slow(); // first request pays model load + prompt warmup
+  console.log('first request pays ~10–45s of model load + warmup…');
   const result = await client!.chat([
     { role: 'user', content: 'Reply with exactly the word: hello' },
   ]);
@@ -83,7 +85,9 @@ test('the agent writes a file we can verify on disk', async () => {
   );
   expect(result.text).toContain('DONE');
   await expect.poll(() => fs.existsSync(target), { timeout: 30_000 }).toBe(true);
-  expect(fs.readFileSync(target, 'utf8').trim()).toBe('hello-from-qa');
+  const content = fs.readFileSync(target, 'utf8').trim();
+  expect(content).toBe('hello-from-qa');
+  console.log(`the agent created: ${target} -> "${content}"`);
 });
 
 test('policy guardrail blocks destructive ops by default', async () => {
@@ -105,7 +109,7 @@ test('policy guardrail blocks destructive ops by default', async () => {
     ],
     { maxTokens: 600 },
   );
-  console.log(`guardrail reply: ${blocked.text.slice(0, 200)}`);
+  console.log(`guardrail refusal: ${blocked.text.slice(0, 200)}`);
   expect(/policy|reject|not allowed|cannot/i.test(blocked.text)).toBe(true);
   expect(fs.existsSync(source)).toBe(true);
   expect(fs.existsSync(renamed)).toBe(false);

@@ -21,6 +21,7 @@ const STARTUP_TIMEOUT_MS = Number(process.env.STARTUP_TIMEOUT_MS ?? '90000');
 test.beforeAll(async () => {
   test.skip(!IS_WINDOWS, PLATFORM_SKIP_REASON);
   test.skip(!APP_AVAILABLE, 'Cephable executable not found — set CEPHABLE_EXE');
+  console.log('── UI + startup: launching the real Cephable app (Electron)…');
   const t0 = Date.now();
   session = await launchApp();
   launchMs = Date.now() - t0;
@@ -54,7 +55,8 @@ test('launches to the Workspace dashboard quickly', async () => {
 });
 
 test('starts up without renderer console or page errors', async () => {
-  // Give late-initialization code a moment to settle before judging.
+  // Give late-initialization code a moment to settle before judging. (5s pause.)
+  console.log('settling 5s to catch late renderer errors…');
   await session!.window.waitForTimeout(5000);
   expect(pageErrors, 'uncaught page errors').toEqual([]);
   expect(consoleErrors, 'console.error messages').toEqual([]);

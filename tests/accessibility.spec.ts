@@ -12,6 +12,7 @@ let session: AppSession | null = null;
 test.beforeAll(async () => {
   test.skip(!IS_WINDOWS, PLATFORM_SKIP_REASON);
   test.skip(!APP_AVAILABLE, 'Cephable executable not found — set CEPHABLE_EXE');
+  console.log('── Accessibility: checking the Workspace ARIA tree + keyboard flow…');
   session = await launchApp();
   test.skip(
     !session.signedIn,

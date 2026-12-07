@@ -20,6 +20,7 @@ const FLAKE_THRESHOLD = Number(process.env.FLAKE_THRESHOLD ?? '0.8');
 test.beforeAll(async () => {
   test.skip(!IS_WINDOWS, PLATFORM_SKIP_REASON);
   test.skip(!LLAMA_AVAILABLE, 'llama-server + model not found on this machine — skipping');
+  console.log('── On-device AI: starting the app\u2019s own llama-server + Gemma model directly…');
   server = new LlamaServer(resolveLlamaRuntime());
   await server.start();
   console.log(`llama-server ${server.runtime.flavor} ready on :${server.port}`);
