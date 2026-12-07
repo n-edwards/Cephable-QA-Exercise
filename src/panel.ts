@@ -27,12 +27,21 @@ export async function ensurePanel(app: ElectronApplication): Promise<Page | null
  */
 export async function panelSend(page: Page, prompt: string): Promise<string> {
   const input = page.locator('textarea');
-  try {
-    await input.waitFor({ timeout: 5000 });
-  } catch {
-    return 'no textarea';
+  const hasInput = async (): Promise<boolean> => (await input.count().catch(() => 0)) > 0;
+  let ok = await hasInput();
+  if (!ok) {
+    // A previously opened result view can replace the composer; try to reset.
+    await page.keyboard.press('Escape').catch(() => {});
+    await page.waitForTimeout(1200);
+    ok = await hasInput();
   }
-  await input.pressSequentially(prompt, { delay: 18 });
+  if (!ok) {
+    await page.getByRole('button', { name: 'Auto' }).first().click().catch(() => {});
+    await page.waitForTimeout(1500);
+    ok = await hasInput();
+  }
+  if (!ok) return 'no textarea';
+  await input.pressSequentially(prompt, { delay: 18 }); // visible, character-by-character
   await page.waitForTimeout(900); // let the viewer see the full prompt before it sends
   await page.getByRole('button', { name: 'Send' }).click();
   return 'sent';
@@ -77,43 +86,35 @@ export async function panelClickLabel(page: Page, label: string): Promise<boolea
 }
 
 /**
- * Opens the "View result" card after a step command finishes. The card is
- * lazily assembled once the command truly done, so this waits for it, clicks,
- * and *verifies* the expansion actually rendered (aria-expanded or a
- * meaningful growth in body text), retrying until it shows.
+ * Opens the newest result card in the panel for whatever command just ran —
+ * whether it was typed into the box or driven over the API. Result buttons are
+ * appended in run order, so `.last()` is the current run's card. Waits for it
+ * to appear (lazy), clicks, and *verifies* the expansion rendered, retrying.
  */
-export async function revealViewResult(page: Page): Promise<boolean> {
-  // Click whichever result button a panel response produced — "View result",
-  // "Show result", a numbered step result, etc. If none exists (a plain chat
-  // reply with no result), this returns false and the caller knows there was
-  // nothing to open. Matches any of the plausible result-button labels.
+export async function revealLatestResult(page: Page | null): Promise<boolean> {
+  if (!page) return false;
   const btn = page
     .getByRole('button')
     .filter({ hasText: /view result|show result|step result|^view$/i })
-    .first();
-
-  // Phase 1 — a step command runs ~20-40s before a result button appears.
+    .last();
   const appeared = await btn
-    .waitFor({ state: 'visible', timeout: 75_000 })
+    .waitFor({ state: 'visible', timeout: 45_000 })
     .then(() => true)
     .catch(() => false);
   if (!appeared) return false;
 
-  // Phase 2 — let the lazy result assemble, click, and VERIFY it opened.
   for (let attempt = 0; attempt < 5; attempt++) {
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(2000); // let the lazy result assemble
     const beforeHeight = (await page.evaluate(() => document.body.scrollHeight)) || 0;
     const beforeLen = (await page.evaluate(() => document.body.innerText.length)) || 0;
     await btn.click().catch(() => {});
-    let opened = false;
-    for (let w = 0; w < 6 && !opened; w++) {
+    for (let w = 0; w < 6; w++) {
       await page.waitForTimeout(1000);
       const aria = await btn.getAttribute('aria-expanded').catch(() => null);
       const len = (await page.evaluate(() => document.body.innerText.length)) || 0;
       const h = (await page.evaluate(() => document.body.scrollHeight)) || 0;
-      opened = aria === 'true' || len > beforeLen + 40 || h > beforeHeight + 120;
+      if (aria === 'true' || len > beforeLen + 40 || h > beforeHeight + 120) return true;
     }
-    if (opened) return true;
   }
   return false;
 }

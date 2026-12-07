@@ -61,6 +61,18 @@ export function demoPause(): Promise<void> {
   return DEMO_DELAY_MS > 0 ? new Promise((r) => setTimeout(r, DEMO_DELAY_MS)) : Promise.resolve();
 }
 
+/**
+ * Redacts machine-specific paths in console output: the user's home dir and
+ * temp dir become `~` / `%TEMP%` so shared logs and recordings don't leak the
+ * owner's username. Real absolute paths are still sent to the app/agent — only
+ * the *displayed* text is scrubbed.
+ */
+export function redactPath(p: string): string {
+  const home = os.homedir().replace(/\\/g, '/');
+  const tmp = os.tmpdir().replace(/\\/g, '/');
+  return p.replace(/\\/g, '/').replace(new RegExp(tmp, 'g'), '%TEMP%').replace(new RegExp(home, 'g'), '~');
+}
+
 export const USER_DATA = env(
   'CEPHABLE_USER_DATA',
   path.join(os.homedir(), 'AppData', 'Roaming', 'Cephable'),
