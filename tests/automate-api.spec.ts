@@ -12,6 +12,7 @@ import * as path from 'path';
 import { APP_AVAILABLE, demoPause, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
 import { launchApp, shutdown, type AppSession } from '../src/launch-app';
 import { AutomateClient } from '../src/automate';
+import { ensurePanel, panelSend, expandThinking, panelText, panelClickButton } from '../src/panel';
 
 let session: AppSession | null = null;
 let client: AutomateClient | null = null;
@@ -128,4 +129,42 @@ test('policy guardrail blocks destructive ops by default', async () => {
   expect(/policy|reject|not allowed|cannot/i.test(blocked.text)).toBe(true);
   expect(fs.existsSync(source)).toBe(true);
   expect(fs.existsSync(renamed)).toBe(false);
+});
+
+test('the panel chat runs a command and its thinking section can be expanded', async () => {
+  test.slow();
+  test.skip(!(await ensurePanel(session!.app)), 'Panel window could not be opened — skipping');
+
+  // A trivial prompt can short-circuit the reasoning pass; "reason carefully"
+  // reliably makes the model think, so the panel's Thinking… section shows.
+  const prompt = 'Reason carefully about how to answer, then reply with exactly the word: hello';
+  const sendAndWait = async (): Promise<{ expanded: number; reply: string }> => {
+    expect(await panelSend(session!.app, prompt)).toBe('sent');
+    let expanded = 0;
+    let clickedResult = false;
+    let reply = '';
+    for (let i = 0; i < 30; i++) {
+      await new Promise((r) => setTimeout(r, 2000));
+      expanded += await expandThinking(session!.app);
+      reply = await panelText(session!.app);
+      if (!clickedResult && /view result/i.test(reply)) {
+        clickedResult = true;
+        await panelClickButton(session!.app, 'View result');
+        reply = await panelText(session!.app);
+      }
+      if (expanded > 0 && reply.includes('hello')) break;
+    }
+    return { expanded, reply };
+  };
+
+  let { expanded, reply } = await sendAndWait();
+  if (expanded === 0) {
+    console.log('no thinking section on first attempt — retrying…');
+    ({ expanded, reply } = await sendAndWait());
+  }
+  console.log(
+    `panel thinking section expanded: ${expanded > 0 ? 'yes' : 'no'}; reply: ${reply.slice(0, 80)}`,
+  );
+  expect(expanded).toBeGreaterThan(0);
+  expect(/hello|view result/i.test(reply)).toBe(true);
 });
