@@ -25,11 +25,14 @@ npm run test:api            # Automate API + agent file actions + guardrail
 npm run test:ai             # on-device AI (speed + flake report)
 npm run test:a11y           # accessibility
 npm run flake               # just the flake report (CSV)
-npm run demo                # everything, then open the HTML report
+npm run demo                # 9-test preview (UI + agent API), opens HTML report (~1.5 min)
 ```
 
-First run is slow: the app loads a ~5 GB model and warms it per suite. CSVs are
-written to `test-results/` (`flake-report.csv`, `outbound-connections.csv`).
+`demo` runs only the UI + Automate API suites — the core story, fast enough to
+watch — while `npm test` adds the on-device AI evals and accessibility (12 tests,
+~2.5 min). First run is slow: the app loads a ~5 GB model and warms it per
+suite. CSVs are written to `test-results/` (`flake-report.csv`,
+`outbound-connections.csv`).
 
 **Windows-only.** It targets Cephable for Windows (Squirrel layout, `win-*`
 llama builds) and was verified only there. On other platforms every test skips

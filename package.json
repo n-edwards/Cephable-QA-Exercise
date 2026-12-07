@@ -10,7 +10,7 @@
     "test:ai": "playwright test tests/on-device-ai.spec.ts",
     "test:a11y": "playwright test tests/accessibility.spec.ts",
     "flake": "playwright test tests/on-device-ai.spec.ts -g flake",
-    "demo": "playwright test && playwright show-report",
+    "demo": "playwright test tests/ui.spec.ts tests/automate-api.spec.ts && playwright show-report",
     "report": "playwright show-report"
   },
   "devDependencies": {
