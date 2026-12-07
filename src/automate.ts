@@ -12,6 +12,8 @@ export interface ChatMessage {
 
 export interface ChatResult {
   text: string;
+  /** accumulated reasoning/thinking the model emitted before answering, if any */
+  reasoning?: string;
   usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
   /** time until the first content chunk arrived, in ms */
   ttftMs: number;
@@ -84,6 +86,7 @@ export class AutomateClient {
     const decoder = new TextDecoder();
     let buffer = '';
     let text = '';
+    let reasoning = '';
     let usage: ChatResult['usage'];
     let ttftMs: number | undefined;
     let lastProgress = 0;
@@ -110,6 +113,7 @@ export class AutomateClient {
           if (ttftMs === undefined) ttftMs = Date.now() - started;
           text += delta.content;
         }
+        if (delta?.reasoning_content) reasoning += delta.reasoning_content;
         if (evt?.usage) usage = evt.usage;
       }
     };
@@ -125,6 +129,6 @@ export class AutomateClient {
 
     const genMs = Date.now() - started - (ttftMs ?? 0);
     const tps = usage?.completion_tokens && genMs > 0 ? (usage.completion_tokens / genMs) * 1000 : undefined;
-    return { text: text.trim(), usage, ttftMs: ttftMs ?? Date.now() - started, tps };
+    return { text: text.trim(), reasoning: reasoning.trim() || undefined, usage, ttftMs: ttftMs ?? Date.now() - started, tps };
   }
 }

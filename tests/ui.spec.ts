@@ -67,10 +67,12 @@ test('starts up without renderer console or page errors', async () => {
 test('navigates to Settings and back to the dashboard', async () => {
   const win = session!.window;
   await win.getByText('Settings', { exact: true }).first().click();
+  await demoPause(); // let the Settings dialog visibly open
   await expect(win.url()).toContain('settings');
 
   // Settings is a modal dialog — close it before using the sidebar again.
   await win.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await demoPause(); // let it visibly close
   await expect(win.url()).toContain('#/');
 
   await win.getByText('Workspace', { exact: true }).first().click();

@@ -25,14 +25,14 @@ npm run test:api            # Automate API + agent file actions + guardrail
 npm run test:ai             # on-device AI (speed + flake report)
 npm run test:a11y           # accessibility
 npm run flake               # just the flake report (CSV)
-npm run demo                # 9-test preview (UI + agent API), opens HTML report (~1.5 min)
+npm run demo                # 9-test preview (UI + agent API), paced + opens HTML report (~2 min)
 ```
 
-`demo` runs only the UI + Automate API suites — the core story, fast enough to
-watch — while `npm test` adds the on-device AI evals and accessibility (12 tests,
-~2.5 min). First run is slow: the app loads a ~5 GB model and warms it per
-suite. CSVs are written to `test-results/` (`flake-report.csv`,
-`outbound-connections.csv`).
+`demo` runs only the UI + Automate API suites — the core story, **paced for
+recording** (set `DEMO_DELAY_MS=0` to speed it up) — while `npm test` adds the
+on-device AI evals and accessibility (12 tests, ~2.5 min). First run is slow:
+the app loads a ~5 GB model and warms it per suite. CSVs are written to
+`test-results/` (`flake-report.csv`, `outbound-connections.csv`).
 
 **Windows-only.** It targets Cephable for Windows (Squirrel layout, `win-*`
 llama builds) and was verified only there. On other platforms every test skips
@@ -91,9 +91,9 @@ troubleshooting section in `docs/DETAILED.md`.
   `max_tokens` ≤256 the answer comes back empty. The app itself requests up to
   1792 tokens per turn — evals must too (see `DETAILED.md`).
 - **We force dark mode.** The app's `system` theme follows
-  `prefers-color-scheme`, which our debug flags flip to light; the harness calls
-  `emulateMedia({ colorScheme: 'dark' })` after launch so runs match the
-  product's intended dark look.
+  `prefers-color-scheme`, which our debug flags flip to light; the harness
+  emulates dark on every window (including the always-on-top Panel) so runs
+  match the product's intended dark look.
 
 ## Where this could go (extras, not built)
 

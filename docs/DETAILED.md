@@ -94,9 +94,11 @@ The app's theme is `uiThemeType: "system"` → `prefers-color-scheme`. Windows i
 in dark app mode, so a normal launch paints the app **dark**. But Chromium
 debugging flags (Playwright's `--inspect=0 --remote-debugging-port=0`) make the
 renderer resolve `prefers-color-scheme` to **light** (verified by pixel-sampling
-both launch modes). The harness compensates: after launch it calls
-`window.emulateMedia({ colorScheme: 'dark' })`, so automated runs match the
-product's intended dark look. Purely cosmetic — no test depends on it.
+both launch modes). The harness compensates two ways: `window.emulateMedia`
+covers the Workspace, and a CDP `setEmulatedMedia` call from the main process
+covers every other window (the always-on-top Panel isn't exposed by Playwright's
+Electron driver, so it needs the main-process route). `--force-color-scheme=dark`
+was tried and ignored by this build. Purely cosmetic — no test depends on it.
 
 ## 5. How to eval a model: rubrics, pass rates, thresholds
 

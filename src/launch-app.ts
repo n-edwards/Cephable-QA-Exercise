@@ -85,6 +85,15 @@ export async function launchApp(): Promise<AppSession> {
   // matches a normal launch and the demo reads like the product's intended
   // look. Best-effort: never fail the launch over a theme detail.
   await window.emulateMedia({ colorScheme: 'dark' }).catch(() => {});
+  await forceDarkOnAllWindows(app).catch(() => {});
+
+  // Left-align the Workspace so a screen recording is predictable.
+  await app
+    .evaluate(({ BrowserWindow }) => {
+      const win = BrowserWindow.getAllWindows().find((w: any) => w.getTitle() === 'Cephable');
+      if (win) win.setPosition(0, Math.max(0, win.getPosition()[1]));
+    })
+    .catch(() => {});
 
   // The Workspace renders a sign-in page when the user session has expired.
   // The harness reuses userData, so signing in once in the app fixes it for
@@ -100,6 +109,29 @@ export async function launchApp(): Promise<AppSession> {
   // renderer is showing the sign-in page. The UI suites skip on !signedIn.
   const automate = await enableAutomateServer(window);
   return { app, window, automate, signedIn };
+}
+
+/**
+ * `emulateMedia` above only reaches windows Playwright tracks (the Workspace).
+ * The always-on-top Panel is a separate window the Electron driver doesn't
+ * expose, so darken it (and any other window) directly via CDP emulation from
+ * the main process. Windows Playwright already holds are skipped.
+ */
+async function forceDarkOnAllWindows(app: ElectronApplication): Promise<void> {
+  await app.evaluate(async ({ BrowserWindow }) => {
+    for (const w of BrowserWindow.getAllWindows() as any[]) {
+      try {
+        if (w.webContents.isDestroyed()) continue;
+        w.webContents.debugger.attach('1.3');
+        await w.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', {
+          features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+        });
+        w.webContents.debugger.detach();
+      } catch {
+        /* already has a debugger (Playwright) — fine */
+      }
+    }
+  });
 }
 
 /** Enables the Automate HTTP server via the app's IPC and returns its state. */

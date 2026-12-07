@@ -54,8 +54,8 @@ test('POST /v1/chat/completions (SSE) — a real on-device LLM response', async 
   test.slow(); // first request pays model load + prompt warmup
   const messages = [{ role: 'user' as const, content: 'Reply with exactly the word: hello' }];
   console.log(`REQUEST: ${JSON.stringify(messages)}`);
-  console.log('first request pays ~10–45s of model load + warmup; streaming…');
-  await demoPause();
+  await demoPause(); // let the viewer read the prompt before it's sent
+  console.log('sending…');
 
   let lastSec = 0;
   const result = await client!.chat(messages, {
@@ -68,6 +68,10 @@ test('POST /v1/chat/completions (SSE) — a real on-device LLM response', async 
     },
   });
   expect(result.text).not.toHaveLength(0);
+  if (result.reasoning) {
+    console.log(`thinking: ${result.reasoning.slice(0, 300)}${result.reasoning.length > 300 ? '…' : ''}`);
+  }
+  await demoPause();
   console.log(
     `reply: "${result.text}" | ttft=${result.ttftMs}ms | ${result.tps?.toFixed(1) ?? '?'} tok/s` +
       (result.usage ? ` | usage=${JSON.stringify(result.usage)}` : ''),
