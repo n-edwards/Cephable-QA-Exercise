@@ -19,19 +19,19 @@ Three layers, three stories:
 ```bash
 npm install
 # one-time: open Cephable and sign in (the harness reuses the app's session)
-npm test                    # all suites (~2 min)
+npm test                    # all suites (~4 min)
 npm run test:ui             # UI + startup + privacy observer
 npm run test:api            # Automate API + agent file actions + guardrail
 npm run test:ai             # on-device AI (speed + flake report)
 npm run test:a11y           # accessibility
 npm run flake               # just the flake report (CSV)
-npm run demo                # 9-test preview (UI + agent API), paced + opens HTML report (~2 min)
+npm run demo                # 10-test preview (UI + agent API), paced + opens report (~2.5 min)
 ```
 
-`demo` runs only the UI + Automate API suites — the core story, **paced for
-recording** (set `DEMO_DELAY_MS=0` to speed it up) — while `npm test` adds the
-on-device AI evals and accessibility (12 tests, ~2.5 min). First run is slow:
-the app loads a ~5 GB model and warms it per suite. CSVs are written to
+`demo` runs the UI + Automate API suites — the core story, **paced for
+recording** (set `DEMO_DELAY_MS=0` to speed it up). `npm test` also adds the
+on-device AI evals and accessibility (13 tests total). First run is slow: the
+app loads a ~5 GB model and warms it per suite. CSVs are written to
 `test-results/` (`flake-report.csv`, `outbound-connections.csv`).
 
 **Windows-only.** It targets Cephable for Windows (Squirrel layout, `win-*`

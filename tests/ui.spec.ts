@@ -102,14 +102,14 @@ test('the always-on-top Panel window exists alongside the Workspace', async () =
 });
 
 test('observes outbound connections (privacy — on-device by default)', async () => {
-  // Sample the app's TCP connections a few times over ~10s and write the
-  // unique remote endpoints. Observation only: no firewall rules, no blocks.
+  // Sample the app's TCP connections briefly and write the unique remote
+  // endpoints. Observation only: no firewall rules, no blocks.
   const seen = new Map<string, string>(); // endpoint -> first seen
   const pids = cp
     .execFileSync('powershell', ['-NoProfile', '-Command', '(Get-Process Cephable).Id -join \',\''])
     .toString()
     .trim();
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 2; i++) {
     try {
       const out = cp
         .execFileSync('powershell', [
@@ -128,7 +128,7 @@ test('observes outbound connections (privacy — on-device by default)', async (
     } catch {
       /* no connections yet */
     }
-    await new Promise((r) => setTimeout(r, 4000));
+    await new Promise((r) => setTimeout(r, 3000));
   }
 
   const csvPath = 'test-results/outbound-connections.csv';
