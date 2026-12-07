@@ -1,15 +1,18 @@
 /**
  * Drives the always-on-top Panel window. Playwright's Electron driver doesn't
  * expose that window, so everything goes through the main process and
- * `webContents.executeJavaScript` — the panel is lazy-created and auto-hides,
- * so opening it is best-effort.
+ * `webContents.executeJavaScript` / the CDP debugger. The panel is
+ * lazy-created and auto-hides, so opening it is best-effort.
+ *
+ * IMPORTANT: `electronApp.evaluate(fn, arg)` serializes `fn` by source and runs
+ * it in the main process, so the callback cannot reference helpers or
+ * constants from this module — the panel lookup is spelled out inline in every
+ * callback, referencing only the function params.
  */
 import type { ElectronApplication } from '@playwright/test';
 
-type ElectronModule = { BrowserWindow: any };
-
 async function panelEval<T>(app: ElectronApplication, code: string): Promise<T | null> {
-  return app.evaluate(async ({ BrowserWindow }: ElectronModule, c: string) => {
+  return app.evaluate(async ({ BrowserWindow }: any, c: string) => {
     const w = BrowserWindow.getAllWindows().find(
       (x: any) => x.getTitle().includes('Panel') || (x.webContents.getURL() || '').includes('panel?'),
     );
@@ -17,14 +20,37 @@ async function panelEval<T>(app: ElectronApplication, code: string): Promise<T |
   }, code);
 }
 
-/** Finds the panel, expands it if auto-hidden, and confirms the chat box exists. */
+/** Forces dark on the panel. It's lazy-created after launch, so the launch-time darkening never reached it. */
+async function applyPanelDark(app: ElectronApplication): Promise<void> {
+  await app.evaluate(async ({ BrowserWindow }: any) => {
+    const w = BrowserWindow.getAllWindows().find(
+      (x: any) => x.getTitle().includes('Panel') || (x.webContents.getURL() || '').includes('panel?'),
+    );
+    if (!w || w.webContents.isDestroyed()) return;
+    const dbg = w.webContents.debugger;
+    try {
+      if (!dbg.isAttached()) dbg.attach('1.3');
+      await dbg.sendCommand('Emulation.setEmulatedMedia', {
+        features: [{ name: 'prefers-color-scheme', value: 'dark' }],
+      });
+    } catch {
+      /* best effort */
+    }
+  });
+}
+
+/** Finds the panel, expands it if auto-hidden, darkens it, and confirms the chat box exists. */
 export async function ensurePanel(app: ElectronApplication): Promise<boolean> {
   for (let i = 0; i < 20; i++) {
-    const found = await panelEval<boolean>(app, `!!document.querySelector('textarea')`);
-    if (found) return true;
-    // Panel may not exist yet (lazy-created) or be collapsed; toggle it open.
-    await app.evaluate(async ({ BrowserWindow }: ElectronModule) => {
-      const p = BrowserWindow.getAllWindows().find((x: any) => x.getTitle().includes('Panel'));
+    const has = (await panelEval<boolean>(app, `!!document.querySelector('textarea')`)) ?? false;
+    if (has) {
+      await applyPanelDark(app);
+      return true;
+    }
+    await app.evaluate(async ({ BrowserWindow }: any) => {
+      const p = BrowserWindow.getAllWindows().find(
+        (x: any) => x.getTitle().includes('Panel') || (x.webContents.getURL() || '').includes('panel?'),
+      );
       p?.webContents.send('toggle-panel');
     });
     await new Promise((r) => setTimeout(r, 1500));
@@ -32,24 +58,43 @@ export async function ensurePanel(app: ElectronApplication): Promise<boolean> {
   return false;
 }
 
-/** Types a command into the panel chat and presses Send. */
+/** The panel's current body background (to confirm dark mode took). */
+export async function panelBodyBg(app: ElectronApplication): Promise<string> {
+  return (await panelEval<string>(app, `getComputedStyle(document.body).backgroundColor`)) ?? '';
+}
+
+/**
+ * Types a command into the panel chat using real CDP text insertion (so the
+ * text visibly appears in the field), then presses Send after a short beat.
+ */
 export async function panelSend(app: ElectronApplication, prompt: string): Promise<string> {
-  return (
-    (await panelEval<string>(
-      app,
-      `(() => {
-        const el = document.querySelector('textarea');
-        if (!el) return 'no textarea';
-        const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-        setter.call(el, ${JSON.stringify(prompt)});
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-        const send = [...document.querySelectorAll('button')].find((b) => (b.innerText || '').trim() === 'Send');
-        if (!send) return 'no send button';
-        send.click();
-        return 'sent';
-      })()`,
-    )) ?? 'panel unavailable'
-  );
+  const typed = (await app.evaluate(
+    async ({ BrowserWindow }: any, p: string) => {
+      const w = BrowserWindow.getAllWindows().find(
+        (x: any) => x.getTitle().includes('Panel') || (x.webContents.getURL() || '').includes('panel?'),
+      );
+      if (!w || w.webContents.isDestroyed()) return 'no panel';
+      const dbg = w.webContents.debugger;
+      try {
+        if (!dbg.isAttached()) dbg.attach('1.3');
+        const focused = await w.webContents.executeJavaScript(`(() => {
+          const el = document.querySelector('textarea');
+          if (!el) return false;
+          el.focus();
+          return true;
+        })()`);
+        if (!focused) return 'no textarea';
+        await dbg.sendCommand('Input.insertText', { text: p });
+        return 'typed';
+      } catch {
+        return 'type failed';
+      }
+    },
+    prompt,
+  )) as string;
+  if (typed !== 'typed') return typed;
+  await new Promise((r) => setTimeout(r, 900)); // let the viewer see the text before sending
+  return (await panelClickButton(app, 'Send')) ? 'sent' : 'no send button';
 }
 
 /**

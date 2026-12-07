@@ -12,7 +12,7 @@ import * as path from 'path';
 import { APP_AVAILABLE, demoPause, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
 import { launchApp, shutdown, type AppSession } from '../src/launch-app';
 import { AutomateClient } from '../src/automate';
-import { ensurePanel, panelSend, expandThinking, panelText, panelClickButton } from '../src/panel';
+import { ensurePanel, panelSend, expandThinking, panelText, panelClickButton, panelBodyBg } from '../src/panel';
 
 let session: AppSession | null = null;
 let client: AutomateClient | null = null;
@@ -134,6 +134,7 @@ test('policy guardrail blocks destructive ops by default', async () => {
 test('the panel chat runs a command and its thinking section can be expanded', async () => {
   test.slow();
   test.skip(!(await ensurePanel(session!.app)), 'Panel window could not be opened — skipping');
+  console.log(`panel body background: ${await panelBodyBg(session!.app)}`);
 
   // A trivial prompt can short-circuit the reasoning pass; "reason carefully"
   // reliably makes the model think, so the panel's Thinking… section shows.
