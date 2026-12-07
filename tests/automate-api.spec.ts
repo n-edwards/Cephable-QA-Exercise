@@ -12,7 +12,7 @@ import * as path from 'path';
 import { APP_AVAILABLE, demoPause, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
 import { launchApp, shutdown, type AppSession } from '../src/launch-app';
 import { AutomateClient } from '../src/automate';
-import { ensurePanel, panelSend, panelText, panelBodyBg, panelHasLabel, panelClickLabel } from '../src/panel';
+import { ensurePanel, panelSend, panelText, panelBodyBg, revealViewResult } from '../src/panel';
 
 let session: AppSession | null = null;
 let client: AutomateClient | null = null;
@@ -149,20 +149,11 @@ test('the panel chat runs a step command; typing shows, then View result opens',
 
   expect(await panelSend(panel, prompt)).toBe('sent');
 
-  let openedResult = false;
-  for (let i = 0; i < 40; i++) {
-    await panel.waitForTimeout(2000);
-    if (await panelHasLabel(panel, 'View result')) {
-      openedResult = await panelClickLabel(panel, 'View result');
-      await demoPause(); // hold so the demo can read the result on screen
-      break;
-    }
-    if ((await panelText(panel)).toLowerCase().includes('hello-panel')) break;
-  }
-
+  const opened = await revealViewResult(panel);
+  await demoPause(); // hold so the demo can read the (now open) result on screen
   const reply = await panelText(panel);
   console.log(
-    `panel: opened result=${openedResult}; reply: ${reply.replace(/\n+/g, ' ').slice(0, 90)}`,
+    `panel: view result opened=${opened}; reply: ${reply.replace(/\n+/g, ' ').slice(0, 90)}`,
   );
-  expect(openedResult || reply.toLowerCase().includes('hello-panel')).toBe(true);
+  expect(opened).toBe(true);
 });

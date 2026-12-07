@@ -76,6 +76,40 @@ export async function panelClickLabel(page: Page, label: string): Promise<boolea
   }
 }
 
+/**
+ * Opens the "View result" card after a step command finishes. The card is
+ * lazily assembled once the command truly done, so this waits for it, clicks,
+ * and *verifies* the expansion actually rendered (aria-expanded or a
+ * meaningful growth in body text), retrying until it shows.
+ */
+export async function revealViewResult(page: Page): Promise<boolean> {
+  const btn = page.getByRole('button', { name: /view result/i });
+  // Phase 1 — the step command runs ~20-40s before "View result" appears.
+  const appeared = await btn
+    .waitFor({ state: 'visible', timeout: 75_000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!appeared) return false;
+
+  // Phase 2 — let the lazy result assemble, click, and VERIFY it opened.
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await page.waitForTimeout(2000);
+    const beforeHeight = (await page.evaluate(() => document.body.scrollHeight)) || 0;
+    const beforeLen = (await page.evaluate(() => document.body.innerText.length)) || 0;
+    await btn.click().catch(() => {});
+    let opened = false;
+    for (let w = 0; w < 6 && !opened; w++) {
+      await page.waitForTimeout(1000);
+      const aria = await btn.getAttribute('aria-expanded').catch(() => null);
+      const len = (await page.evaluate(() => document.body.innerText.length)) || 0;
+      const h = (await page.evaluate(() => document.body.scrollHeight)) || 0;
+      opened = aria === 'true' || len > beforeLen + 40 || h > beforeHeight + 120;
+    }
+    if (opened) return true;
+  }
+  return false;
+}
+
 /** Reads the panel's visible text (used to find the reply). */
 export async function panelText(page: Page): Promise<string> {
   return (await page.evaluate(() => document.body.innerText || '')) ?? '';
