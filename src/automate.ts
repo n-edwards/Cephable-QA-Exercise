@@ -50,9 +50,18 @@ export class AutomateClient {
     return this.request<{ data: Array<{ name: string; description: string }> }>('/v1/automate/tools');
   }
 
-  /** Streams an OpenAI-style chat completion and returns the accumulated text. */
-  async chat(messages: ChatMessage[], opts: { maxTokens?: number; temperature?: number } = {}): Promise<ChatResult> {
+  /**
+   * Streams an OpenAI-style chat completion and returns the accumulated text.
+   * `onProgress` is called at most ~twice a second with elapsed ms and the
+   * characters received so far, so a demo can show the thinking/generating
+   * phase instead of a silent wait.
+   */
+  async chat(
+    messages: ChatMessage[],
+    opts: { maxTokens?: number; temperature?: number; onProgress?: (elapsedMs: number, textLen: number) => void } = {},
+  ): Promise<ChatResult> {
     const started = Date.now();
+    const onProgress = opts.onProgress;
     const res = await fetch(`${this.info.endpoint}/v1/chat/completions`, {
       method: 'POST',
       headers: {
@@ -77,6 +86,14 @@ export class AutomateClient {
     let text = '';
     let usage: ChatResult['usage'];
     let ttftMs: number | undefined;
+    let lastProgress = 0;
+    const maybeProgress = () => {
+      const now = Date.now();
+      if (onProgress && now - lastProgress > 500) {
+        lastProgress = now;
+        onProgress(now - started, text.length);
+      }
+    };
 
     const feed = (chunk: string) => {
       buffer += chunk;
@@ -101,8 +118,10 @@ export class AutomateClient {
       const { done, value } = await reader.read();
       if (done) break;
       feed(decoder.decode(value, { stream: true }));
+      maybeProgress();
     }
     feed(decoder.decode());
+    maybeProgress();
 
     const genMs = Date.now() - started - (ttftMs ?? 0);
     const tps = usage?.completion_tokens && genMs > 0 ? (usage.completion_tokens / genMs) * 1000 : undefined;

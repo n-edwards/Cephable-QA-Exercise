@@ -51,6 +51,16 @@ export const PLATFORM_SKIP_REASON =
   'Windows-only harness: targets Cephable for Windows (Squirrel layout + win llama builds). ' +
   'Other platforms are not tested; see README.';
 
+/**
+ * Optional pacing for a recorded demo: set DEMO_DELAY_MS to insert a short
+ * pause at key moments so a screen recording is easier to follow. Default 0 =
+ * run as fast as possible.
+ */
+export const DEMO_DELAY_MS = Number(process.env.DEMO_DELAY_MS ?? '0');
+export function demoPause(): Promise<void> {
+  return DEMO_DELAY_MS > 0 ? new Promise((r) => setTimeout(r, DEMO_DELAY_MS)) : Promise.resolve();
+}
+
 export const USER_DATA = env(
   'CEPHABLE_USER_DATA',
   path.join(os.homedir(), 'AppData', 'Roaming', 'Cephable'),

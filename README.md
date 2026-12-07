@@ -90,9 +90,10 @@ troubleshooting section in `docs/DETAILED.md`.
 - **Reasoning models need budget.** Gemma E4B thinks before answering; with
   `max_tokens` ≤256 the answer comes back empty. The app itself requests up to
   1792 tokens per turn — evals must too (see `DETAILED.md`).
-- **Instrumentation flips the theme.** Launching with debug flags
-  (`--remote-debugging-port` / Playwright) renders the app light even though a
-  normal launch is dark. Cosmetic; no test depends on it.
+- **We force dark mode.** The app's `system` theme follows
+  `prefers-color-scheme`, which our debug flags flip to light; the harness calls
+  `emulateMedia({ colorScheme: 'dark' })` after launch so runs match the
+  product's intended dark look.
 
 ## Where this could go (extras, not built)
 

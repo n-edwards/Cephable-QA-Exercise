@@ -57,6 +57,7 @@ CEPHABLE_LLAMA_PORT=...     # standalone llama-server port (default: auto)
 FLAKE_SAMPLES=3             # samples per category in the flake report
 FLAKE_THRESHOLD=0.8         # minimum overall pass rate (0..1)
 STARTUP_TIMEOUT_MS=90000    # max boot time before the startup test fails
+DEMO_DELAY_MS=1500          # optional pacing for a screen-recorded run (default 0)
 ```
 
 ## 4. Gotchas we hit (and solved)
@@ -87,16 +88,15 @@ STARTUP_TIMEOUT_MS=90000    # max boot time before the startup test fails
 - **Boot timing on throttled hardware.** Battery/thermal/power-mode can push boot
   past the 90 s bound — raise `STARTUP_TIMEOUT_MS`.
 
-### The theme quirk (investigated, not just observed)
+### Theme: we force dark
 
 The app's theme is `uiThemeType: "system"` → `prefers-color-scheme`. Windows is
-in dark app mode and a *normal* launch paints the app **dark**. But any launch
-with Chromium debugging flags — `--remote-debugging-port` or Playwright's
-`--inspect=0 --remote-debugging-port=0` — resolves the color scheme to
-**light**. Verified by pixel-sampling both launch modes; the `<html
-data-theme="dark">` attribute is set in both, which is why DOM-only inspection
-was deceptive. Playwright requires those flags, so the harness *always* sees
-light mode. Cosmetic — no test depends on it.
+in dark app mode, so a normal launch paints the app **dark**. But Chromium
+debugging flags (Playwright's `--inspect=0 --remote-debugging-port=0`) make the
+renderer resolve `prefers-color-scheme` to **light** (verified by pixel-sampling
+both launch modes). The harness compensates: after launch it calls
+`window.emulateMedia({ colorScheme: 'dark' })`, so automated runs match the
+product's intended dark look. Purely cosmetic — no test depends on it.
 
 ## 5. How to eval a model: rubrics, pass rates, thresholds
 

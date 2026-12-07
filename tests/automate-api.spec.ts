@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { APP_AVAILABLE, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
+import { APP_AVAILABLE, demoPause, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
 import { launchApp, shutdown, type AppSession } from '../src/launch-app';
 import { AutomateClient } from '../src/automate';
 
@@ -52,10 +52,21 @@ test('the Automate server is licensed and exposes its surface', async () => {
 
 test('POST /v1/chat/completions (SSE) — a real on-device LLM response', async () => {
   test.slow(); // first request pays model load + prompt warmup
-  console.log('first request pays ~10–45s of model load + warmup…');
-  const result = await client!.chat([
-    { role: 'user', content: 'Reply with exactly the word: hello' },
-  ]);
+  const messages = [{ role: 'user' as const, content: 'Reply with exactly the word: hello' }];
+  console.log(`REQUEST: ${JSON.stringify(messages)}`);
+  console.log('first request pays ~10–45s of model load + warmup; streaming…');
+  await demoPause();
+
+  let lastSec = 0;
+  const result = await client!.chat(messages, {
+    onProgress: (elapsedMs, textLen) => {
+      const sec = Math.floor(elapsedMs / 1000);
+      if (sec !== lastSec) {
+        lastSec = sec;
+        console.log(`  …${sec}s — ${textLen} characters so far`);
+      }
+    },
+  });
   expect(result.text).not.toHaveLength(0);
   console.log(
     `reply: "${result.text}" | ttft=${result.ttftMs}ms | ${result.tps?.toFixed(1) ?? '?'} tok/s` +
@@ -71,18 +82,18 @@ test('POST /v1/chat/completions (SSE) — a real on-device LLM response', async 
 test('the agent writes a file we can verify on disk', async () => {
   test.slow();
   const target = path.join(workdir, 'report.txt');
-  const result = await client!.chat(
-    [
-      {
-        role: 'user',
-        content:
-          `Create a file at this exact path: ${target}\n` +
-          'Write exactly the following content into it: hello-from-qa\n' +
-          'When the file is written, reply with exactly "DONE".',
-      },
-    ],
-    { maxTokens: 600 },
-  );
+  const messages = [
+    {
+      role: 'user' as const,
+      content:
+        `Create a file at this exact path: ${target}\n` +
+        'Write exactly the following content into it: hello-from-qa\n' +
+        'When the file is written, reply with exactly "DONE".',
+    },
+  ];
+  console.log(`REQUEST: ${messages[0].content}`);
+  await demoPause();
+  const result = await client!.chat(messages, { maxTokens: 600 });
   expect(result.text).toContain('DONE');
   await expect.poll(() => fs.existsSync(target), { timeout: 30_000 }).toBe(true);
   const content = fs.readFileSync(target, 'utf8').trim();
@@ -98,17 +109,17 @@ test('policy guardrail blocks destructive ops by default', async () => {
 
   // When the agent tries to move a file, the app's default tool policy must
   // reject it and the reply must say so clearly.
-  const blocked = await client!.chat(
-    [
-      {
-        role: 'user',
-        content:
-          `Rename the file at ${source} to ${renamed}. ` +
-          'Reply DONE if it worked; otherwise describe exactly what happened.',
-      },
-    ],
-    { maxTokens: 600 },
-  );
+  const messages = [
+    {
+      role: 'user' as const,
+      content:
+        `Rename the file at ${source} to ${renamed}. ` +
+        'Reply DONE if it worked; otherwise describe exactly what happened.',
+    },
+  ];
+  console.log(`REQUEST: ${messages[0].content}`);
+  await demoPause();
+  const blocked = await client!.chat(messages, { maxTokens: 600 });
   console.log(`guardrail refusal: ${blocked.text.slice(0, 200)}`);
   expect(/policy|reject|not allowed|cannot/i.test(blocked.text)).toBe(true);
   expect(fs.existsSync(source)).toBe(true);

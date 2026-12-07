@@ -9,7 +9,7 @@
 import { expect, test } from '@playwright/test';
 import * as cp from 'child_process';
 import * as fs from 'fs';
-import { APP_AVAILABLE, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
+import { APP_AVAILABLE, demoPause, IS_WINDOWS, PLATFORM_SKIP_REASON } from '../src/config';
 import { launchApp, shutdown, type AppSession } from '../src/launch-app';
 
 let session: AppSession | null = null;
@@ -52,6 +52,8 @@ test('launches to the Workspace dashboard quickly', async () => {
   for (const label of ['Workspace', 'Projects', 'App Controls', 'Settings', 'Support']) {
     await expect(win.getByText(label, { exact: true }).first()).toBeVisible();
   }
+
+  await demoPause(); // let the loaded dashboard linger on camera for a beat
 });
 
 test('starts up without renderer console or page errors', async () => {

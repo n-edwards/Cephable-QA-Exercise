@@ -80,6 +80,12 @@ export async function launchApp(): Promise<AppSession> {
   await window.waitForLoadState('domcontentloaded');
   await window.waitForSelector('#root', { timeout: 30_000 });
 
+  // The app's theme is "system" (follows prefers-color-scheme), but our
+  // debugging flags make it resolve to light. Force dark so an automated run
+  // matches a normal launch and the demo reads like the product's intended
+  // look. Best-effort: never fail the launch over a theme detail.
+  await window.emulateMedia({ colorScheme: 'dark' }).catch(() => {});
+
   // The Workspace renders a sign-in page when the user session has expired.
   // The harness reuses userData, so signing in once in the app fixes it for
   // every later run. Detect it so suites can skip with a clear reason.
