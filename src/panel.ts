@@ -83,8 +83,16 @@ export async function panelClickLabel(page: Page, label: string): Promise<boolea
  * meaningful growth in body text), retrying until it shows.
  */
 export async function revealViewResult(page: Page): Promise<boolean> {
-  const btn = page.getByRole('button', { name: /view result/i });
-  // Phase 1 — the step command runs ~20-40s before "View result" appears.
+  // Click whichever result button a panel response produced — "View result",
+  // "Show result", a numbered step result, etc. If none exists (a plain chat
+  // reply with no result), this returns false and the caller knows there was
+  // nothing to open. Matches any of the plausible result-button labels.
+  const btn = page
+    .getByRole('button')
+    .filter({ hasText: /view result|show result|step result|^view$/i })
+    .first();
+
+  // Phase 1 — a step command runs ~20-40s before a result button appears.
   const appeared = await btn
     .waitFor({ state: 'visible', timeout: 75_000 })
     .then(() => true)
