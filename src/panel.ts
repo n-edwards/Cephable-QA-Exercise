@@ -94,7 +94,7 @@ export async function panelClickLabel(page: Page, label: string): Promise<boolea
  * appended in run order, so `.last()` is the current run's card. Waits for it
  * to appear (lazy), clicks, and *verifies* the expansion rendered, retrying.
  */
-export async function revealLatestResult(page: Page | null): Promise<boolean> {
+export async function revealLatestResult(page: Page | null, timeoutMs = 8000): Promise<boolean> {
   if (!page) return false;
   // Result buttons append in run order, and opened cards switch to a different
   // label, so `.last()` matching "View result/…" is the current run's card.
@@ -103,7 +103,7 @@ export async function revealLatestResult(page: Page | null): Promise<boolean> {
     .filter({ hasText: /view result|show result|step result|^view$/i })
     .last();
   const appeared = await btn
-    .waitFor({ state: 'visible', timeout: 45_000 })
+    .waitFor({ state: 'visible', timeout: timeoutMs })
     .then(() => true)
     .catch(() => false);
   if (!appeared) return false;

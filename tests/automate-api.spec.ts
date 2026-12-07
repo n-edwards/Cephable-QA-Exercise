@@ -5,7 +5,7 @@
  * Requires a session whose license grants the Automate server (the suite
  * skips with a reason otherwise).
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -17,22 +17,6 @@ import { ensurePanel, panelSend, panelText, panelBodyBg, revealLatestResult } fr
 let session: AppSession | null = null;
 let client: AutomateClient | null = null;
 const workdir = fs.mkdtempSync(path.join(os.tmpdir(), 'cephable-agent-'));
-
-/** Reveals the newest result card in ANY window (side box / workspace / feed). */
-async function revealLatest(): Promise<boolean> {
-  let opened = false;
-  if (session) {
-    for (const page of session.app.windows() as unknown as Page[]) {
-      if (await revealLatestResult(page)) {
-        opened = true;
-        break;
-      }
-    }
-  }
-  console.log(opened ? 'side box: revealed latest result' : 'side box: no result card found');
-  await demoPause();
-  return opened;
-}
 
 test.beforeAll(async () => {
   test.skip(!IS_WINDOWS, PLATFORM_SKIP_REASON);
@@ -121,7 +105,6 @@ test('the agent writes a file we can verify on disk', async () => {
   expect(content).toBe('hello-from-qa');
   console.log(`the agent created: ${redactPath(target)} -> "${content}"`);
   await demoPause(); // let the created file register on screen before moving on
-  await revealLatest();
 });
 
 test('policy guardrail blocks destructive ops by default', async () => {
@@ -148,7 +131,6 @@ test('policy guardrail blocks destructive ops by default', async () => {
   expect(/policy|reject|not allowed|cannot/i.test(blocked.text)).toBe(true);
   expect(fs.existsSync(source)).toBe(true);
   expect(fs.existsSync(renamed)).toBe(false);
-  await revealLatest();
 });
 
 test('the panel chat runs a step command; typing shows, then View result opens', async () => {
@@ -167,7 +149,9 @@ test('the panel chat runs a step command; typing shows, then View result opens',
 
   expect(await panelSend(panel, prompt)).toBe('sent');
 
-  const opened = await revealLatestResult(panel);
+  // The step card only appears once the command finishes (~35s in), so give
+// this one a long window rather than the fast ~8s used for API runs.
+  const opened = await revealLatestResult(panel, 75_000);
   await demoPause(); // hold so the demo can read the (now open) result on screen
   const reply = await panelText(panel);
   console.log(
