@@ -1,4 +1,7 @@
-# cephable-qa-lab
+# cephable-qa-exercise.
+
+Demo video:
+https://youtu.be/N4GLXwQ4g1E
 
 A black-box QA harness for **Cephable** (Electron, Windows) — the on-device AI
 assistant. It launches the real installed app, drives its OpenAI-compatible
